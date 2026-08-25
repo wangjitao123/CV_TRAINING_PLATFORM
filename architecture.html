@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV 标注+训练中台 · 产品架构图</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+            background: #f5f7fa;
+            color: #1a1a2e;
+            padding: 24px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { text-align: center; font-size: 24px; margin-bottom: 8px; }
+        .subtitle { text-align: center; color: #666; font-size: 14px; margin-bottom: 24px; }
+        .toolbar {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-copy { background: #4f46e5; color: #fff; }
+        .btn-copy:hover { background: #4338ca; }
+        .btn-download { background: #059669; color: #fff; }
+        .btn-download:hover { background: #047857; }
+        .btn-source { background: #e5e7eb; color: #374151; }
+        .btn-source:hover { background: #d1d5db; }
+        .diagram-wrapper {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            padding: 32px;
+            margin-bottom: 24px;
+            overflow-x: auto;
+            display: flex;
+            justify-content: center;
+        }
+        .source-code {
+            background: #1e1e2e;
+            color: #cdd6f4;
+            border-radius: 12px;
+            padding: 24px;
+            font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre;
+            overflow-x: auto;
+            display: none;
+        }
+        .source-code.visible { display: block; }
+        .legend {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            padding: 24px;
+            margin-top: 24px;
+        }
+        .legend h2 { font-size: 16px; margin-bottom: 12px; }
+        .legend table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .legend th, .legend td { padding: 8px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+        .legend th { background: #f9fafb; font-weight: 600; }
+        #diagram { width: 100%; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>CV 标注 + 训练中台 · 产品架构图</h1>
+        <p class="subtitle">计算机视觉模型全生命周期管理平台</p>
+
+        <div class="toolbar">
+            <button class="btn-copy" onclick="copySource()">📋 复制源码</button>
+            <button class="btn-download" onclick="downloadPNG()">📥 下载 PNG</button>
+            <button class="btn-source" onclick="toggleSource()">👁 显示/隐藏源码</button>
+        </div>
+
+        <div class="diagram-wrapper">
+            <div id="diagram"></div>
+        </div>
+
+        <div class="source-code" id="sourceBlock"></div>
+
+        <div class="legend">
+            <h2>架构要点</h2>
+            <table>
+                <tr><th>层级</th><th>技术栈</th><th>核心职责</th></tr>
+                <tr><td>前端</td><td>Vue3 + Vite + Element Plus</td><td>11个页面：项目→数据→标注→训练→模型→分发</td></tr>
+                <tr><td>API</td><td>FastAPI + SQLAlchemy</td><td>11个路由模块，RESTful，Swagger :8002/docs</td></tr>
+                <tr><td>异步任务</td><td>Celery + Redis</td><td>训练/预标/抽帧/增强/导出</td></tr>
+                <tr><td>实时推理</td><td>Python + OpenCV</td><td>插件化（逆行检测/安全帽反光衣），默认禁用</td></tr>
+                <tr><td>存储</td><td>MySQL + Redis + MinIO</td><td>13张业务表 + 消息队列 + 对象存储</td></tr>
+                <tr><td>外部</td><td>Label Studio + 下游平台</td><td>LS标注UI，下游RTSP/监控/报警</td></tr>
+            </table>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>
+        const mermaidSource = `graph TB
+    subgraph User["用户层"]
+        U1["标注员"]
+        U2["算法工程师"]
+        U3["平台管理员"]
+    end
+
+    subgraph Frontend["前端展示层 · Vue3 + Vite + Element Plus :8088"]
+        F1["Dashboard 仪表盘"]
+        F2["项目 / 数据集管理"]
+        F3["标注 Annotation<br/>嵌入 Label Studio"]
+        F4["训练管理 Training"]
+        F5["模型库 Models"]
+        F6["模型分发 Distribution"]
+        F7["事件流 / 插件"]
+    end
+
+    subgraph API["API 服务层 · FastAPI + SQLAlchemy :8002"]
+        A1["Projects / Datasets"]
+        A2["Images / Annotations"]
+        A3["Videos / Training"]
+        A4["Models / Distribution"]
+        A5["System / Events"]
+        A6["Cameras / Plugins 可选"]
+    end
+
+    subgraph Core["核心模块 Core"]
+        C1["Config 配置中心"]
+        C2["DB 数据库ORM"]
+        C3["Storage MinIO客户端"]
+        C4["Security JWT鉴权"]
+        C5["LabelStudio 集成"]
+        C6["Torch 兼容层"]
+    end
+
+    subgraph Tasks["异步任务层 · Celery Worker + Redis"]
+        T1["模型训练<br/>YOLOv8 + Ultralytics"]
+        T2["AI 预标注<br/>CLIP / YOLO"]
+        T3["视频抽帧<br/>FFmpeg / OpenCV"]
+        T4["数据增强"]
+        T5["模型导出"]
+    end
+
+    subgraph Infer["实时推理层 · 可选默认禁用"]
+        I1["Inferencer Runner"]
+        I2["插件: 逆行检测"]
+        I3["插件: 安全帽反光衣"]
+    end
+
+    subgraph Data["数据存储层"]
+        D1[("MySQL 8.0 :3307<br/>13张业务表")]
+        D2[("Redis 7 :6379<br/>Broker + 缓存")]
+        D3[("MinIO :9000<br/>图像 / 视频 / 权重")]
+    end
+
+    subgraph External["外部服务"]
+        E1["Label Studio :8080<br/>开源标注平台"]
+        E2["下游推理平台<br/>RTSP / 监控 / 报警"]
+    end
+
+    User --> Frontend
+    Frontend -->|"Nginx 反代 /api"| API
+    API --> Core
+    Core --> Data
+    API -->|"异步派发"| Tasks
+    Tasks -->|"读写模型/数据"| Data
+    Core -->|"嵌入 iframe + 预标同步"| E1
+    Tasks -->|"同步标注结果"| E1
+    API -->|"可选启动"| Infer
+    Infer -->|"加载模型权重"| D3
+    API -->|"HTTP 推送模型"| E2`;
+
+        // 渲染 Mermaid
+        mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+        mermaid.render('graphDiv', mermaidSource).then(result => {
+            document.getElementById('diagram').innerHTML = result.svg;
+        });
+
+        // 显示源码
+        document.getElementById('sourceBlock').textContent = '```mermaid\n' + mermaidSource + '\n```';
+
+        function copySource() {
+            navigator.clipboard.writeText(mermaidSource).then(() => {
+                const btn = document.querySelector('.btn-copy');
+                const orig = btn.textContent;
+                btn.textContent = '✅ 已复制!';
+                setTimeout(() => btn.textContent = orig, 2000);
+            });
+        }
+
+        function toggleSource() {
+            document.getElementById('sourceBlock').classList.toggle('visible');
+        }
+
+        function downloadPNG() {
+            const svg = document.querySelector('#diagram svg');
+            if (!svg) return;
+            const svgData = new XMLSerializer().serializeToString(svg);
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const img = new Image();
+            const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            img.onload = function() {
+                canvas.width = img.width * 2;
+                canvas.height = img.height * 2;
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.scale(2, 2);
+                ctx.drawImage(img, 0, 0);
+                canvas.toBlob(function(b) {
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(b);
+                    a.download = '产品架构图.png';
+                    a.click();
+                });
+                URL.revokeObjectURL(url);
+            };
+            img.src = url;
+        }
+    </script>
+</body>
+</html>

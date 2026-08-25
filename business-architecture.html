@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CV 标注+训练中台 · 业务架构图</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif;
+    background:linear-gradient(135deg,#0f172a 0%,#1e293b 50%,#0f172a 100%);
+    color:#e2e8f0;padding:32px 16px;min-height:100vh;
+  }
+  .wrap{max-width:1280px;margin:0 auto}
+  h1{text-align:center;font-size:28px;font-weight:700;
+    background:linear-gradient(90deg,#60a5fa,#a78bfa,#f472b6);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    background-clip:text;margin-bottom:6px}
+  .sub{text-align:center;color:#94a3b8;font-size:14px;margin-bottom:36px;letter-spacing:1px}
+
+  /* ---- 层通用 ---- */
+  .layer{margin-bottom:14px;position:relative}
+  .layer-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-left:4px}
+  .layer-tag{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:4px 14px;border-radius:20px;font-size:13px;font-weight:600;
+    letter-spacing:.5px;
+  }
+  .layer-desc{font-size:12px;color:#94a3b8}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .card{
+    border-radius:10px;padding:16px 14px;text-align:center;
+    transition:transform .25s,box-shadow .25s;cursor:default;
+    position:relative;overflow:hidden;
+  }
+  .card:hover{transform:translateY(-4px);box-shadow:0 12px 30px rgba(0,0,0,.4)}
+  .card .ico{font-size:26px;margin-bottom:8px;line-height:1}
+  .card .name{font-size:13px;font-weight:600;margin-bottom:3px}
+  .card .detail{font-size:11px;opacity:.8;line-height:1.4}
+
+  /* ---- 各层配色 ---- */
+  /* 用户层 */
+  .L1 .layer-tag{background:rgba(59,130,246,.15);color:#60a5fa;border:1px solid rgba(59,130,246,.3)}
+  .L1 .card{background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.25)}
+  .L1 .card:hover{border-color:#3b82f6}
+  .L1 .card .name{color:#bfdbfe}
+
+  /* 前端层 */
+  .L2 .layer-tag{background:rgba(168,85,247,.15);color:#c084fc;border:1px solid rgba(168,85,247,.3)}
+  .L2 .card{background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.25)}
+  .L2 .card:hover{border-color:#a855f7}
+  .L2 .card .name{color:#ddd6fe}
+
+  /* API层 */
+  .L3 .layer-tag{background:rgba(20,184,166,.15);color:#2dd4bf;border:1px solid rgba(20,184,166,.3)}
+  .L3 .card{background:rgba(20,184,166,.08);border:1px solid rgba(20,184,166,.25)}
+  .L3 .card:hover{border-color:#14b8a6}
+  .L3 .card .name{color:#99f6e4}
+
+  /* 核心层 */
+  .L4 .layer-tag{background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.3)}
+  .L4 .card{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25)}
+  .L4 .card:hover{border-color:#22c55e}
+  .L4 .card .name{color:#bbf7d0}
+
+  /* 异步任务层 */
+  .L5 .layer-tag{background:rgba(249,115,22,.15);color:#fb923c;border:1px solid rgba(249,115,22,.3)}
+  .L5 .card{background:rgba(249,115,22,.08);border:1px solid rgba(249,115,22,.25)}
+  .L5 .card:hover{border-color:#f97316}
+  .L5 .card .name{color:#fed7aa}
+
+  /* 数据层 */
+  .L6 .layer-tag{background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.3)}
+  .L6 .card{background:rgba(244,63,94,.08);border:1px solid rgba(244,63,94,.25)}
+  .L6 .card:hover{border-color:#f43f5e}
+  .L6 .card .name{color:#fecdd3}
+
+  /* 外部层 */
+  .L7 .layer-tag{background:rgba(148,163,184,.15);color:#cbd5e1;border:1px solid rgba(148,163,184,.3)}
+  .L7 .card{background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.25)}
+  .L7 .card:hover{border-color:#94a3b8}
+  .L7 .card .name{color:#e2e8f0}
+
+  /* 连接箭头 */
+  .arrow{text-align:center;color:#475569;font-size:20px;margin:2px 0}
+  .arrow .lbl{font-size:11px;color:#64748b;margin-left:6px;vertical-align:middle}
+
+  /* 底部流程 */
+  .flow{
+    margin-top:36px;background:rgba(30,41,59,.6);border-radius:14px;
+    padding:24px;border:1px solid rgba(71,85,105,.3);
+  }
+  .flow h2{font-size:16px;color:#e2e8f0;margin-bottom:16px;text-align:center}
+  .flow-steps{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;align-items:center}
+  .step{
+    padding:8px 16px;border-radius:8px;font-size:13px;
+    background:linear-gradient(135deg,rgba(59,130,246,.15),rgba(168,85,247,.15));
+    border:1px solid rgba(99,102,241,.3);color:#c7d2fe;
+  }
+  .step-num{font-weight:700;color:#a78bfa;margin-right:4px}
+  .arr{color:#64748b;font-size:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CV 标注 + 训练中台 · 业务架构图</h1>
+  <p class="sub">COMPUTER VISION MLOps PLATFORM · 全生命周期管理</p>
+
+  <!-- L1 用户层 -->
+  <div class="layer L1">
+    <div class="layer-head">
+      <span class="layer-tag">L1 · 用户层</span>
+      <span class="layer-desc">平台使用者</span>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="ico">🏷️</div><div class="name">标注员</div><div class="detail">Label Studio 修正标注</div></div>
+      <div class="card"><div class="ico">🔬</div><div class="name">算法工程师</div><div class="detail">训练调参 · 模型管理</div></div>
+      <div class="card"><div class="ico">👤</div><div class="name">平台管理员</div><div class="detail">项目配置 · 模型下发</div></div>
+    </div>
+  </div>
+  <div class="arrow">▼<span class="lbl">访问</span></div>
+
+  <!-- L2 前端层 -->
+  <div class="layer L2">
+    <div class="layer-head">
+      <span class="layer-tag">L2 · 前端应用层</span>
+      <span class="layer-desc">Vue3 + Vite + Element Plus · Nginx :8088</span>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="ico">📊</div><div class="name">Dashboard</div><div class="detail">平台总览仪表盘</div></div>
+      <div class="card"><div class="ico">📁</div><div class="name">项目管理</div><div class="detail">项目 CRUD</div></div>
+      <div class="card"><div class="ico">🗂️</div><div class="name">数据集管理</div><div class="detail">上传 · 抽帧 · 预标</div></div>
+      <div class="card"><div class="ico">✏️</div><div class="name">标注工作台</div><div class="detail">嵌入 LS iframe</div></div>
+      <div class="card"><div class="ico">🎯</div><div class="name">训练管理</div><div class="detail">任务 · 超参 · 进度</div></div>
+      <div class="card"><div class="ico">📦</div><div class="name">模型库</div><div class="detail">版本 · 下载 · 测试</div></div>
+      <div class="card"><div class="ico">🚀</div><div class="name">模型分发</div><div class="detail">推送下游平台</div></div>
+      <div class="card"><div class="ico">📡</div><div class="name">事件流</div><div class="detail">实时事件监控</div></div>
+    </div>
+  </div>
+  <div class="arrow">▼<span class="lbl">Nginx 反代 /api</span></div>
+
+  <!-- L3 API层 -->
+  <div class="layer L3">
+    <div class="layer-head">
+      <span class="layer-tag">L3 · API 服务层</span>
+      <span class="layer-desc">FastAPI + SQLAlchemy · :8002</span>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="ico">📑</div><div class="name">Projects</div><div class="detail">/api/projects</div></div>
+      <div class="card"><div class="ico">📂</div><div class="name">Datasets</div><div class="detail">/api/datasets</div></div>
+      <div class="card"><div class="ico">🖼️</div><div class="name">Images</div><div class="detail">/api/images</div></div>
+      <div class="card"><div class="ico">✍️</div><div class="name">Annotations</div><div class="detail">/api/annotations</div></div>
+      <div class="card"><div class="ico">🎬</div><div class="name">Videos</div><div class="detail">视频抽帧 API</div></div>
+      <div class="card"><div class="ico">🏋️</div><div class="name">Training</div><div class="detail">/api/training</div></div>
+      <div class="card"><div class="ico">📦</div><div class="name">Models</div><div class="detail">/api/models</div></div>
+      <div class="card"><div class="ico">🚀</div><div class="name">Distribution ★</div><div class="detail">模型下发接口</div></div>
+      <div class="card"><div class="ico">🔧</div><div class="name">System</div><div class="detail">统计 · 事件流</div></div>
+      <div class="card"><div class="ico">🔌</div><div class="name">Plugins/Cameras</div><div class="detail">可选 · 默认禁用</div></div>
+    </div>
+  </div>
+  <div class="arrow">▼<span class="lbl">调用 / 异步派发</span></div>
+
+  <!-- L4 核心层 + L5 任务层 并排 -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <!-- L4 -->
+    <div class="layer L4">
+      <div class="layer-head">
+        <span class="layer-tag">L4 · 核心模块</span>
+        <span class="layer-desc">Core</span>
+      </div>
+      <div class="cards" style="grid-template-columns:1fr 1fr">
+        <div class="card"><div class="ico">⚙️</div><div class="name">Config</div><div class="detail">配置中心</div></div>
+        <div class="card"><div class="ico">🗄️</div><div class="name">DB / ORM</div><div class="detail">SQLAlchemy</div></div>
+        <div class="card"><div class="ico">🔐</div><div class="name">Security</div><div class="detail">JWT 鉴权</div></div>
+        <div class="card"><div class="ico">☁️</div><div class="name">Storage</div><div class="detail">MinIO 客户端</div></div>
+        <div class="card"><div class="ico">🔗</div><div class="name">LabelStudio</div><div class="detail">LS 集成层</div></div>
+        <div class="card"><div class="ico">🔥</div><div class="name">Torch 兼容</div><div class="detail">GPU/CPU 自适应</div></div>
+      </div>
+    </div>
+    <!-- L5 -->
+    <div class="layer L5">
+      <div class="layer-head">
+        <span class="layer-tag">L5 · 异步任务层</span>
+        <span class="layer-desc">Celery Worker + Redis</span>
+      </div>
+      <div class="cards" style="grid-template-columns:1fr 1fr">
+        <div class="card"><div class="ico">🏋️</div><div class="name">模型训练</div><div class="detail">YOLOv8 / Ultralytics</div></div>
+        <div class="card"><div class="ico">🤖</div><div class="name">AI 预标注</div><div class="detail">CLIP / YOLO 自动标</div></div>
+        <div class="card"><div class="ico">🎬</div><div class="name">视频抽帧</div><div class="detail">FFmpeg / OpenCV</div></div>
+        <div class="card"><div class="ico">🔄</div><div class="name">数据增强</div><div class="detail">Augment 增强</div></div>
+        <div class="card"><div class="ico">📤</div><div class="name">模型导出</div><div class="detail">Exporters</div></div>
+        <div class="card"><div class="ico">🎥</div><div class="name">实时推理</div><div class="detail">可选 · 插件化</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="arrow">▼<span class="lbl">读写</span></div>
+
+  <!-- L6 数据层 -->
+  <div class="layer L6">
+    <div class="layer-head">
+      <span class="layer-tag">L6 · 数据存储层</span>
+      <span class="layer-desc">全持久化基础设施</span>
+    </div>
+    <div class="cards" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="card"><div class="ico">🐬</div><div class="name">MySQL 8.0</div><div class="detail">:3307 · 13 张业务表<br/>项目/数据/标注/模型/训练</div></div>
+      <div class="card"><div class="ico">⚡</div><div class="name">Redis 7</div><div class="detail">:6379<br/>Celery Broker + 缓存</div></div>
+      <div class="card"><div class="ico">🪣</div><div class="name">MinIO</div><div class="detail">:9000 / :9001<br/>图像 · 视频 · 模型权重</div></div>
+    </div>
+  </div>
+  <div class="arrow">▼<span class="lbl">集成 / 推送</span></div>
+
+  <!-- L7 外部层 -->
+  <div class="layer L7">
+    <div class="layer-head">
+      <span class="layer-tag">L7 · 外部服务</span>
+      <span class="layer-desc">第三方系统 / 下游平台</span>
+    </div>
+    <div class="cards" style="grid-template-columns:1fr 1fr">
+      <div class="card"><div class="ico">🏷️</div><div class="name">Label Studio</div><div class="detail">:8080 · 开源标注平台<br/>iframe 嵌入 + API 同步</div></div>
+      <div class="card"><div class="ico">📡</div><div class="name">下游推理平台</div><div class="detail">RTSP 视频监控<br/>业务规则 · 报警</div></div>
+    </div>
+  </div>
+
+  <!-- 端到端流程 -->
+  <div class="flow">
+    <h2>🔄 端到端业务流程</h2>
+    <div class="flow-steps">
+      <div class="step"><span class="step-num">1</span>新建项目</div>
+      <span class="arr">→</span>
+      <div class="step"><span class="step-num">2</span>上传图片/视频抽帧</div>
+      <span class="arr">→</span>
+      <div class="step"><span class="step-num">3</span>AI 预标注</div>
+      <span class="arr">→</span>
+      <div class="step"><span class="step-num">4</span>LS 人工修正</div>
+      <span class="arr">→</span>
+      <div class="step"><span class="step-num">5</span>同步回平台</div>
+      <span class="arr">→</span>
+      <div class="step"><span class="step-num">6</span>提交训练</div>
+      <span class="arr">→</span>
+      <div class="step"><span class="step-num">7</span>模型注册</div>
+      <span class="arr">→</span>
+      <div class="step"><span class="step-num">8</span>测试推断</div>
+      <span class="arr">→</span>
+      <div class="step"><span class="step-num">9</span>推送下游 ✅</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,39 @@
+fastapi==0.111.0
+uvicorn[standard]==0.30.0
+pydantic==2.7.1
+pydantic-settings==2.2.1
+sqlalchemy==2.0.30
+pymysql==1.1.0
+cryptography==42.0.7
+alembic==1.13.1
+
+# Celery
+celery==5.4.0
+redis==5.0.4
+
+# 对象存储
+minio==7.2.7
+
+# 安全
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-multipart==0.0.9
+
+# 业务
+opencv-python-headless==4.10.0.82
+numpy==1.26.4
+pyyaml==6.0.1
+requests==2.32.2
+httpx==0.27.0
+ultralytics==8.2.18
+
+# 数据增强
+albumentations==1.4.10
+# albumentations 1.4.10 配套的 albucore 是 0.0.13；不钉的话会装最新 albucore，
+# 新版本删掉了 preserve_channel_dim，会导致 import albumentations 直接报错。
+albucore==0.0.13
+
+# 工具
+loguru==0.7.2
+python-dotenv==1.0.1
+

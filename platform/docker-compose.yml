@@ -1,0 +1,118 @@
+# =====================================================================
+# Docker Compose 一键拉起整个中台
+#   mysql        : 8.0   端口 3307（避免和本机已有 mysql 冲突）
+#   redis        : 7     端口 6379  Celery broker + 缓存
+#   minio        : 最新  端口 9000(api) / 9001(console)
+#   labelstudio  : 最新  端口 8080  开源标注平台
+#   api          : FastAPI 后端 端口 8002
+#   worker       : Celery worker  跑训练/预标/抽帧
+#   web          : Vue3 控制台 端口 8088
+# =====================================================================
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: cvmid_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      MYSQL_DATABASE: ${MYSQL_DB:-cv_platform}
+      MYSQL_USER: ${MYSQL_USER:-cv}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-cv123}
+    ports: ["3307:3306"]
+    volumes: ["./_data/mysql:/var/lib/mysql"]
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root123}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: cvmid_redis
+    restart: unless-stopped
+    ports: ["6380:6379"]  # 避免和本机 redis 冲突
+
+  minio:
+    image: quay.io/minio/minio:latest
+    container_name: cvmid_minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    command: server /data --console-address ":9001"
+    ports: ["9002:9000", "9003:9001"]  # 避免和本机服务冲突
+    volumes: ["./_data/minio:/data"]
+
+  labelstudio:
+    image: heartexlabs/label-studio:latest
+    container_name: cvmid_labelstudio
+    restart: unless-stopped
+    environment:
+      LABEL_STUDIO_USERNAME: ${LS_ADMIN_USER:-admin@cv.local}
+      LABEL_STUDIO_PASSWORD: ${LS_ADMIN_PASSWORD:-admin123456}
+      LABEL_STUDIO_LOCAL_FILES_SERVING_ENABLED: "true"
+    # 1.23+ 默认禁用 Legacy Token，这里强制启用，让后端用 .env 里 LS_API_TOKEN 直连
+    command: label-studio start --enable-legacy-api-token
+    ports: ["8080:8080"]
+    volumes: ["./_data/labelstudio:/label-studio/data"]
+
+  api:
+    build: ./backend
+    container_name: cvmid_api
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_started }
+      minio: { condition: service_started }
+    ports: ["8002:8002"]
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8002 --reload
+
+  worker:
+    build: ./backend
+    container_name: cvmid_worker
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_started }
+      minio: { condition: service_started }
+    volumes:
+      - ./backend:/app
+      # 把宿主机预下载的 CLIP 权重挂进容器，避免运行时去 azureedge 慢慢拉
+      - ./backend/.clip-cache:/root/.cache/clip
+      # 挂载视频目录到容器，支持视频抽帧功能
+      - D:/workspace/label_cv/test_videos:/test_videos
+    command: celery -A app.tasks.celery_app worker -l info -P solo
+
+  # ⚠️ 实时推理（可选 / 默认不启用）
+  # 本平台是训练中台，推理由下游平台负责。
+  # 如需在平台内做模型试跑/demo，再取消下面注释：
+  inferencer:
+     build: ./backend
+     container_name: cvmid_inferencer
+     restart: unless-stopped
+     env_file: .env
+     environment:
+       - PYTHONUNBUFFERED=1
+     depends_on: [mysql, redis, minio, api]
+     volumes:
+       - ./backend:/app
+       # 挂载视频目录到容器，支持本地视频文件测试
+       - D:/workspace/label_cv/test_videos:/test_videos
+     command: python -m app.inferencer.runner
+     extra_hosts:
+       - "host.docker.internal:host-gateway"
+
+  web:
+    build: ./frontend
+    container_name: cvmid_web
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["8088:80"]
+

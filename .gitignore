@@ -1,0 +1,36 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+.idea
+*.DS_Store
+
+# ========== CV 训练中台 ==========
+
+# 环境配置（含密钥/凭据，模板见 platform/.env.example）
+platform/.env
+
+# 平台运行数据（MySQL / MinIO / Label Studio 数据目录，含数据库与对象存储）
+platform/_data/
+
+# Python 缓存
+**/__pycache__/
+*.pyc
+
+# 模型权重与下载残留（大文件，不进仓库）
+*.pt
+*.partial
+*.bin
+
+# 训练产物 / 数据集缓存
+runs/
+labels/
+
+# CLIP 权重缓存
+.clip-cache/
+
+# 测试视频（大文件，保留本地）
+test_videos/*.mp4
